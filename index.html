@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>One-on-One Meeting Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+  :root {
+    --bg: #0c0b0a;
+    --surface: #181715;
+    --surface-2: #222120;
+    --surface-3: #2c2b29;
+    --border: #3a3935;
+    --border-light: #4a4943;
+    --accent: #d4a853;
+    --accent-dim: #b8923f;
+    --accent-glow: rgba(212, 168, 83, 0.12);
+    --text: #f0ece4;
+    --text-secondary: #a09a90;
+    --text-muted: #6b665e;
+    --green: #6bcb77;
+    --green-bg: rgba(107, 203, 119, 0.1);
+    --blue: #4fc3f7;
+    --blue-bg: rgba(79, 195, 247, 0.1);
+    --red: #ef5350;
+    --red-bg: rgba(239, 83, 80, 0.1);
+    --orange: #ffb74d;
+    --orange-bg: rgba(255, 183, 77, 0.1);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font-display: 'Instrument Serif', Georgia, serif;
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-mono: 'DM Mono', 'Menlo', monospace;
+  }
+
+  html { font-size: 15px; scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    opacity: 0.03;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+  /* ── Top Bar ── */
+  .topbar {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(12, 11, 10, 0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .topbar-brand {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .topbar-brand span {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  .topbar-actions { display: flex; gap: 0.5rem; }
+
+  .btn {
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-light); }
+  .btn-accent { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .btn-accent:hover { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--bg); }
+  .btn-danger { color: var(--red); }
+  .btn-danger:hover { background: var(--red-bg); border-color: var(--red); }
+  .btn-sm { font-size: 0.72rem; padding: 0.35rem 0.7rem; }
+  .btn-ghost { border: none; background: transparent; }
+  .btn-ghost:hover { background: var(--surface-2); }
+
+  /* ── Layout ── */
+  .app-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 60px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 1.8rem 1.5rem;
+    overflow-y: auto;
+    max-height: calc(100vh - 60px);
+    position: sticky;
+    top: 60px;
+  }
+
+  .sidebar-section { margin-bottom: 1.8rem; }
+  .sidebar-section:last-child { margin-bottom: 0; }
+
+  .sidebar-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    margin-bottom: 0.7rem;
+  }
+
+  .sidebar-input {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    padding: 0.55rem 0.75rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 0.5rem;
+  }
+  .sidebar-input:focus { border-color: var(--accent); }
+  .sidebar-input::placeholder { color: var(--text-muted); }
+
+  .sidebar-input-display {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 400;
+    padding: 0.4rem 0;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+    margin-bottom: 0.5rem;
+  }
+  .sidebar-input-display:focus { border-color: var(--accent); }
+
+  .meeting-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .meeting-item {
+    padding: 0.6rem 0.75rem;
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .meeting-item:hover { border-color: var(--border); }
+  .meeting-item.active { border-color: var(--accent); background: var(--accent-glow); }
+
+  .meeting-item-info {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .meeting-item-date {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    margin-top: 0.15rem;
+  }
+  .meeting-item-delete {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+    background: none;
+    border: none;
+    padding: 0.2rem;
+  }
+  .meeting-item:hover .meeting-item-delete { opacity: 1; }
+  .meeting-item-delete:hover { color: var(--red); }
+
+  .rating-selector {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  .rating-btn {
+    flex: 1;
+    padding: 0.45rem 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .rating-btn:hover { border-color: var(--border-light); color: var(--text-secondary); }
+  .rating-btn.active-excellent { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+  .rating-btn.active-ontrack { border-color: var(--blue); background: var(--blue-bg); color: var(--blue); }
+  .rating-btn.active-needsimprovement { border-color: var(--orange); background: var(--orange-bg); color: var(--orange); }
+  .rating-btn.active-atrisk { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+
+  /* ── Main Content ── */
+  .main-content {
+    padding: 2rem 2.5rem 4rem;
+    max-width: 960px;
+  }
+
+  .section {
+    margin-bottom: 2.5rem;
+    animation: fadeUp 0.5s ease both;
+  }
+  .section:nth-child(2) { animation-delay: 0.05s; }
+  .section:nth-child(3) { animation-delay: 0.1s; }
+  .section:nth-child(4) { animation-delay: 0.15s; }
+  .section:nth-child(5) { animation-delay: 0.2s; }
+  .section:nth-child(6) { animation-delay: 0.25s; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .section-title .icon {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--accent);
+    background: var(--accent-glow);
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-style: normal;
+  }
+
+  /* ── Task Cards ── */
+  .task-list { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .task-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.2rem 1.4rem;
+    transition: border-color 0.2s;
+    position: relative;
+  }
+  .task-card:hover { border-color: var(--border-light); }
+
+  .task-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .task-name-input {
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    outline: none;
+    flex: 1;
+    padding: 0;
+    min-width: 0;
+  }
+  .task-name-input::placeholder { color: var(--text-muted); font-weight: 400; }
+
+  .task-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .status-badge {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    padding: 0.25rem 0.65rem;
+    border-radius: 20px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .status-not-started { border-color: var(--border-light); color: var(--text-muted); background: transparent; }
+  .status-in-progress { border-color: var(--blue); color: var(--blue); background: var(--blue-bg); }
+  .status-completed { border-color: var(--green); color: var(--green); background: var(--green-bg); }
+
+  .task-due {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .task-due input {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .progress-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .progress-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--surface-3);
+    border-radius: 2px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease, background 0.2s;
+  }
+  .progress-bar-fill[data-status="not-started"] { width: 0; background: var(--text-muted); }
+  .progress-bar-fill[data-status="in-progress"] { background: var(--blue); }
+  .progress-bar-fill[data-status="completed"] { width: 100%; background: var(--green); }
+
+  .progress-pct {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    min-width: 2.2rem;
+    text-align: right;
+  }
+
+  .task-notes {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.6rem 0.75rem;
+    outline: none;
+    resize: vertical;
+    min-height: 56px;
+    line-height: 1.5;
+    transition: border-color 0.2s;
+  }
+  .task-notes:focus { border-color: var(--accent); }
+  .task-notes::placeholder { color: var(--text-muted); }
+
+  .task-card-actions {
+    position: absolute;
+    top: 0.8rem;
+    right: 0.8rem;
+    display: flex;
+    gap: 0.25rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .task-card:hover .task-card-actions { opacity: 1; }
+
+  /* ── Blockers ── */
+  .blocker-list { display: flex; flex-direction: column; gap: 0.5rem; }
+
+  .blocker-item {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.8rem 1rem;
+    transition: border-color 0.2s;
+  }
+  .blocker-item:hover { border-color: var(--border-light); }
+
+  .blocker-number {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    color: var(--red);
+    background: var(--red-bg);
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+  }
+
+  .blocker-text {
+    flex: 1;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    min-height: 20px;
+    line-height: 1.5;
+  }
+  .blocker-text::placeholder { color: var(--text-muted); }
+
+  .blocker-remove {
+    background: none; border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.8rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+    padding: 0.15rem;
+  }
+  .blocker-item:hover .blocker-remove { opacity: 1; }
+  .blocker-remove:hover { color: var(--red); }
+
+  /* ── Feedback ── */
+  .feedback-textarea {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.2rem;
+    outline: none;
+    resize: vertical;
+    min-height: 120px;
+    line-height: 1.7;
+    transition: border-color 0.2s;
+  }
+  .feedback-textarea:focus { border-color: var(--accent); }
+  .feedback-textarea::placeholder { color: var(--text-muted); }
+
+  /* ── Action Items Table ── */
+  .action-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .action-table thead th {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .action-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  .action-table tbody tr:hover { background: var(--surface-2); }
+
+  .action-table td {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.82rem;
+    vertical-align: middle;
+  }
+
+  .action-table .col-check { width: 36px; }
+
+  .action-check {
+    width: 16px; height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .action-input {
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    outline: none;
+    width: 100%;
+    padding: 0;
+  }
+  .action-input::placeholder { color: var(--text-muted); }
+
+  .action-owner-input {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    outline: none;
+    width: 100%;
+    padding: 0;
+  }
+
+  .action-date-input {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .action-remove {
+    background: none; border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .action-table tbody tr:hover .action-remove { opacity: 1; }
+  .action-remove:hover { color: var(--red); }
+
+  /* ── Previous Items ── */
+  .prev-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 0.4rem;
+  }
+  .prev-item-text {
+    flex: 1;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 0;
+  }
+  .prev-status {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 500;
+    padding: 0.2rem 0.55rem;
+    border-radius: 20px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .prev-status.done { color: var(--green); background: var(--green-bg); border: 1px solid rgba(107,203,119,0.2); }
+  .prev-status.open { color: var(--orange); background: var(--orange-bg); border: 1px solid rgba(255,183,77,0.2); }
+  .prev-status.carry { color: var(--blue); background: var(--blue-bg); border: 1px solid rgba(79,195,247,0.2); }
+
+  /* ── Summary ── */
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+  }
+
+  .summary-textarea {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.8rem 1rem;
+    outline: none;
+    resize: vertical;
+    min-height: 100px;
+    line-height: 1.7;
+    transition: border-color 0.2s;
+  }
+  .summary-textarea:focus { border-color: var(--accent); }
+  .summary-textarea::placeholder { color: var(--text-muted); }
+
+  .summary-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .stat-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.9rem;
+    text-align: center;
+  }
+
+  .stat-number {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 0.25rem;
+  }
+
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+  }
+
+  /* ── Add Buttons ── */
+  .add-row {
+    margin-top: 0.6rem;
+  }
+
+  /* ── Status Dropdown ── */
+  .status-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 0.3rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 0.3rem;
+    z-index: 50;
+    min-width: 140px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    display: none;
+  }
+  .status-dropdown.open { display: block; }
+
+  .status-option {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: background 0.1s;
+  }
+  .status-option:hover { background: var(--surface-3); color: var(--text); }
+
+  /* ── Print ── */
+  @media print {
+    body { background: #fff; color: #111; }
+    body::before { display: none; }
+    .topbar, .sidebar, .btn, .task-card-actions, .blocker-remove, .action-remove, .add-row { display: none !important; }
+    .app-layout { grid-template-columns: 1fr; }
+    .main-content { padding: 0; max-width: 100%; }
+    .task-card, .blocker-item, .summary-card, .prev-item { border-color: #ddd; background: #fff; }
+    .section-header { border-color: #ddd; }
+    .section-title { color: #111; }
+    .task-name-input, .task-notes, .feedback-textarea, .summary-textarea, .blocker-text, .action-input, .action-owner-input, .prev-item-text { color: #111; background: transparent; border-color: #ddd; }
+    .stat-card { background: #f5f5f5; border-color: #ddd; }
+    .stat-number { color: #111; }
+    .action-table thead th { color: #666; border-color: #ddd; }
+    .action-table tbody tr { border-color: #eee; }
+    .progress-bar { background: #eee; }
+    .progress-bar-fill { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .status-badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 860px) {
+    .app-layout { grid-template-columns: 1fr; }
+    .sidebar {
+      position: relative;
+      top: 0;
+      max-height: none;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .main-content { padding: 1.5rem 1rem 3rem; }
+    .summary-stats { grid-template-columns: repeat(2, 1fr); }
+    .topbar { padding: 0 1rem; }
+  }
+
+  /* ── Tooltip ── */
+  .tooltip {
+    position: relative;
+  }
+  .tooltip::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: var(--text);
+    background: var(--surface-3);
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .tooltip:hover::after { opacity: 1; }
+
+  .status-wrapper { position: relative; display: inline-block; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 1rem 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Top Bar ── -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <span>1:1</span> Meeting Tracker
+  </div>
+  <div class="topbar-actions">
+    <button class="btn" onclick="newMeeting()">+ New Meeting</button>
+    <button class="btn" onclick="duplicateMeeting()">⧉ Duplicate</button>
+    <button class="btn btn-accent" onclick="saveAll()">Save</button>
+    <button class="btn" onclick="window.print()">⎙ Print</button>
+  </div>
+</div>
+
+<!-- ── App Layout ── -->
+<div class="app-layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Employee</div>
+      <input type="text" class="sidebar-input-display" id="employeeName" placeholder="Employee Name" oninput="autoSave()">
+      <input type="text" class="sidebar-input" id="employeeRole" placeholder="Role / Title" oninput="autoSave()">
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Manager</div>
+      <input type="text" class="sidebar-input" id="managerName" placeholder="Manager Name" oninput="autoSave()">
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Meeting Details</div>
+      <input type="date" class="sidebar-input" id="meetingDate" oninput="autoSave()">
+      <input type="text" class="sidebar-input" id="meetingNumber" placeholder="Meeting #" oninput="autoSave()">
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Performance Rating</div>
+      <div class="rating-selector" id="ratingSelector">
+        <button class="rating-btn" data-rating="Excellent" onclick="setRating(this)">Excellent</button>
+        <button class="rating-btn" data-rating="On Track" onclick="setRating(this)">On Track</button>
+        <button class="rating-btn" data-rating="Needs Improvement" onclick="setRating(this)">Needs Imp.</button>
+        <button class="rating-btn" data-rating="At Risk" onclick="setRating(this)">At Risk</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label" style="display:flex;justify-content:space-between;align-items:center;">
+        Past Meetings
+        <span id="meetingCount" style="color:var(--text-muted)"></span>
+      </div>
+      <div class="meeting-list" id="meetingList"></div>
+    </div>
+  </aside>
+
+  <!-- ── Main Content ── -->
+  <main class="main-content">
+
+    <!-- Tasks Section -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Tasks & Progress <i class="icon">TRACKER</i></div>
+        <button class="btn btn-sm" onclick="addTask()">+ Add Task</button>
+      </div>
+      <div class="task-list" id="taskList"></div>
+    </div>
+
+    <!-- Blockers Section -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Blockers & Challenges <i class="icon">FLAGS</i></div>
+        <button class="btn btn-sm" onclick="addBlocker()">+ Add Blocker</button>
+      </div>
+      <div class="blocker-list" id="blockerList"></div>
+    </div>
+
+    <!-- Manager Feedback -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Manager Feedback <i class="icon">NOTES</i></div>
+      </div>
+      <textarea class="feedback-textarea" id="managerFeedback" placeholder="Write manager feedback, observations, and guidance here..." oninput="autoSave()"></textarea>
+    </div>
+
+    <!-- Action Items -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Action Items & Next Steps <i class="icon">TODO</i></div>
+        <button class="btn btn-sm" onclick="addActionItem()">+ Add Item</button>
+      </div>
+      <table class="action-table">
+        <thead>
+          <tr>
+            <th class="col-check"></th>
+            <th style="width:45%">Action Item</th>
+            <th style="width:18%">Owner</th>
+            <th style="width:16%">Due Date</th>
+            <th style="width:30px"></th>
+          </tr>
+        </thead>
+        <tbody id="actionTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Previous Action Items -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Previous Action Items <i class="icon">REVIEW</i></div>
+        <button class="btn btn-sm" onclick="addPrevItem()">+ Add Item</button>
+      </div>
+      <div id="prevItemList"></div>
+    </div>
+
+    <!-- Overall Summary -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Overall Performance Summary <i class="icon">SUMMARY</i></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-stats" id="summaryStats"></div>
+        <textarea class="summary-textarea" id="overallSummary" placeholder="Write an overall performance summary, key highlights, risks, and next week's focus areas..." oninput="autoSave()"></textarea>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── Data Model ──
+const STORAGE_KEY = 'oneOnOneTracker_v2';
+let meetings = [];
+let activeMeetingId = null;
+let autoSaveTimer = null;
+
+// ── Default Meeting Data ──
+function createDefaultMeeting(dateStr) {
+  return {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    employeeName: 'Sarah Chen',
+    employeeRole: 'Senior Marketing Analyst',
+    managerName: 'David Morales',
+    meetingDate: dateStr || new Date().toISOString().split('T')[0],
+    meetingNumber: '14',
+    rating: 'On Track',
+    tasks: [
+      {
+        id: 't1',
+        name: 'Q2 Campaign Performance Report',
+        status: 'in-progress',
+        progress: 75,
+        due: '2026-04-25',
+        notes: 'Data from the first three weeks is compiled. Still waiting on final spend figures from the finance team. Draft is about 75% complete.'
+      },
+      {
+        id: 't2',
+        name: 'Customer Persona Refresh (2026 Update)',
+        status: 'completed',
+        progress: 100,
+        due: '2026-04-18',
+        notes: 'Finished ahead of schedule. New personas reflect updated demographic data from the January survey. Shared with the content team for review.'
+      },
+      {
+        id: 't3',
+        name: 'A/B Test Setup — Landing Page Redesign',
+        status: 'in-progress',
+        progress: 60,
+        due: '2026-04-30',
+        notes: 'Test variants are built in the CMS. QA is scheduled for Friday. Two variants ready; the third (mobile layout) needs final copy approval.'
+      },
+      {
+        id: 't4',
+        name: 'Onboarding New Junior Analyst (Training Plan)',
+        status: 'not-started',
+        progress: 0,
+        due: '2026-05-05',
+        notes: 'New hire starts May 1. Need to finalize the 30-day training checklist and assign a buddy. Will begin drafting the plan this week.'
+      },
+      {
+        id: 't5',
+        name: 'Competitor Benchmarking — Social Media Channels',
+        status: 'in-progress',
+        progress: 40,
+        due: '2026-05-02',
+        notes: 'Completed analysis for Instagram and LinkedIn. TikTok and YouTube remain. Initial findings show engagement rate is 12% above industry median on LinkedIn.'
+      }
+    ],
+    blockers: [
+      'Finance team has not yet provided updated media spend for paid social — impacting Q2 report deadline.',
+      'Content writer unresponsive on landing page copy — could delay A/B test launch.',
+      'Workload balancing — three tasks in progress simultaneously; may need to deprioritize competitor benchmarking.'
+    ],
+    feedback: 'Strong work on the persona refresh — finishing early shows good time management. The content team gave positive initial feedback.\n\nThe landing page A/B test is high priority. Let\'s escalate the copy request to the content lead directly if we don\'t hear back by Thursday.\n\nFor the new hire onboarding, pull the template from last quarter\'s analyst onboarding as a starting point. Don\'t build from scratch.\n\nOverall, Sarah is managing a heavy workload well. The campaign report is the most time-sensitive deliverable — let\'s protect time for that this week.',
+    actionItems: [
+      { id: 'a1', text: 'Follow up with finance lead directly for Q2 spend data', owner: 'Sarah', due: '2026-04-24', done: false },
+      { id: 'a2', text: 'Escalate landing page copy request to content lead', owner: 'David', due: '2026-04-24', done: false },
+      { id: 'a3', text: 'Finalize Q2 Campaign Performance Report draft', owner: 'Sarah', due: '2026-04-25', done: false },
+      { id: 'a4', text: 'Complete mobile variant copy and submit for QA', owner: 'Sarah', due: '2026-04-28', done: false },
+      { id: 'a5', text: 'Draft 30-day onboarding plan using previous template', owner: 'Sarah', due: '2026-04-30', done: false },
+      { id: 'a6', text: 'Schedule check-in on workload prioritization if needed', owner: 'David', due: '2026-04-28', done: false }
+    ],
+    prevItems: [
+      { id: 'p1', text: 'Complete persona refresh draft', status: 'done' },
+      { id: 'p2', text: 'Set up meeting with finance re: Q2 budget', status: 'done' },
+      { id: 'p3', text: 'Share social media audit findings with team', status: 'done' }
+    ],
+    summary: 'Sarah is performing well and consistently delivering quality work ahead of or on schedule. The early completion of the persona refresh is a highlight. Key risk this week is the dependency on external teams (finance, content) blocking two active tasks. David will support by escalating the content blocker directly. Workload is manageable but approaching capacity — a deprioritization conversation may be needed next week if the benchmarking project expands.'
+  };
+}
+
+// ── Helpers ──
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function getActive() { return meetings.find(m => m.id === activeMeetingId); }
+
+// ── Persistence ──
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      meetings = JSON.parse(raw);
+    }
+  } catch(e) {}
+  if (!meetings.length) {
+    meetings.push(createDefaultMeeting());
+  }
+  activeMeetingId = meetings[0].id;
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(meetings));
+}
+
+function autoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    collectFormData();
+    save();
+    renderMeetingList();
+    renderStats();
+  }, 300);
+}
+
+function saveAll() {
+  collectFormData();
+  save();
+  renderMeetingList();
+  renderStats();
+  const btn = document.querySelector('.btn-accent');
+  btn.textContent = '✓ Saved';
+  setTimeout(() => { btn.textContent = 'Save'; }, 1200);
+}
+
+// ── Collect form data into active meeting ──
+function collectFormData() {
+  const m = getActive();
+  if (!m) return;
+  m.employeeName = document.getElementById('employeeName').value;
+  m.employeeRole = document.getElementById('employeeRole').value;
+  m.managerName = document.getElementById('managerName').value;
+  m.meetingDate = document.getElementById('meetingDate').value;
+  m.meetingNumber = document.getElementById('meetingNumber').value;
+  m.feedback = document.getElementById('managerFeedback').value;
+  m.summary = document.getElementById('overallSummary').value;
+
+  // Tasks
+  document.querySelectorAll('.task-card').forEach(card => {
+    const tid = card.dataset.id;
+    const task = m.tasks.find(t => t.id === tid);
+    if (!task) return;
+    task.name = card.querySelector('.task-name-input').value;
+    task.notes = card.querySelector('.task-notes').value;
+    task.due = card.querySelector('.task-due input')?.value || task.due;
+    const pctEl = card.querySelector('.progress-pct');
+    if (pctEl) task.progress = parseInt(pctEl.textContent) || 0;
+  });
+
+  // Blockers
+  m.blockers = [];
+  document.querySelectorAll('.blocker-text').forEach(el => {
+    m.blockers.push(el.value);
+  });
+
+  // Action items
+  m.actionItems = [];
+  document.querySelectorAll('#actionTableBody tr').forEach(tr => {
+    const inp = tr.querySelector('.action-input');
+    const own = tr.querySelector('.action-owner-input');
+    const dat = tr.querySelector('.action-date-input');
+    const chk = tr.querySelector('.action-check');
+    if (inp) {
+      m.actionItems.push({
+        id: tr.dataset.id || uid(),
+        text: inp.value,
+        owner: own ? own.value : '',
+        due: dat ? dat.value : '',
+        done: chk ? chk.checked : false
+      });
+    }
+  });
+
+  // Prev items
+  m.prevItems = [];
+  document.querySelectorAll('.prev-item').forEach(item => {
+    const text = item.querySelector('.prev-item-text');
+    const status = item.querySelector('.prev-status');
+    if (text) {
+      m.prevItems.push({
+        id: item.dataset.id || uid(),
+        text: text.value,
+        status: status ? status.dataset.status : 'open'
+      });
+    }
+  });
+}
+
+// ── Render Sidebar Meeting List ──
+function renderMeetingList() {
+  const list = document.getElementById('meetingList');
+  const count = document.getElementById('meetingCount');
+  count.textContent = meetings.length + ' total';
+  list.innerHTML = meetings.map(m => {
+    const isActive = m.id === activeMeetingId;
+    const dateStr = m.meetingDate ? new Date(m.meetingDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date';
+    return `
+      <div class="meeting-item ${isActive ? 'active' : ''}" onclick="switchMeeting('${m.id}')">
+        <div>
+          <div class="meeting-item-info">${m.employeeName || 'Unnamed'} — #${m.meetingNumber || '?'}</div>
+          <div class="meeting-item-date">${dateStr}</div>
+        </div>
+        <button class="meeting-item-delete" onclick="event.stopPropagation(); deleteMeeting('${m.id}')" title="Delete">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+// ── Switch Meeting ──
+function switchMeeting(id) {
+  collectFormData();
+  save();
+  activeMeetingId = id;
+  renderAll();
+}
+
+// ── New Meeting ──
+function newMeeting() {
+  collectFormData();
+  save();
+  const m = createDefaultMeeting();
+  // Clear sample data for new meeting
+  m.tasks = [];
+  m.blockers = [];
+  m.feedback = '';
+  m.actionItems = [];
+  m.prevItems = [];
+  m.summary = '';
+  m.meetingNumber = (meetings.length + 1).toString();
+  m.employeeName = '';
+  m.employeeRole = '';
+  meetings.unshift(m);
+  activeMeetingId = m.id;
+  save();
+  renderAll();
+}
+
+// ── Duplicate Meeting ──
+function duplicateMeeting() {
+  collectFormData();
+  save();
+  const src = getActive();
+  if (!src) return;
+  const dup = JSON.parse(JSON.stringify(src));
+  dup.id = uid();
+  dup.meetingDate = new Date().toISOString().split('T')[0];
+  dup.meetingNumber = (meetings.length + 1).toString();
+  // Carry forward incomplete tasks
+  dup.tasks = src.tasks.filter(t => t.status !== 'completed').map(t => ({...t, id: uid()}));
+  // Carry forward incomplete action items
+  dup.actionItems = src.actionItems.filter(a => !a.done).map(a => ({...a, id: uid(), done: false}));
+  // Move completed items to prev
+  const doneItems = src.actionItems.filter(a => a.done).map(a => ({id: uid(), text: a.text, status: 'done'}));
+  const openItems = src.actionItems.filter(a => !a.done).map(a => ({id: uid(), text: a.text, status: 'carry'}));
+  dup.prevItems = [...doneItems, ...openItems];
+  dup.blockers = [];
+  dup.feedback = '';
+  dup.summary = '';
+  meetings.unshift(dup);
+  activeMeetingId = dup.id;
+  save();
+  renderAll();
+}
+
+// ── Delete Meeting ──
+function deleteMeeting(id) {
+  if (meetings.length <= 1) return;
+  if (!confirm('Delete this meeting?')) return;
+  meetings = meetings.filter(m => m.id !== id);
+  if (activeMeetingId === id) activeMeetingId = meetings[0].id;
+  save();
+  renderAll();
+}
+
+// ── Render Tasks ──
+function renderTasks() {
+  const m = getActive();
+  const list = document.getElementById('taskList');
+  if (!m) { list.innerHTML = ''; return; }
+
+  list.innerHTML = m.tasks.map((t, i) => {
+    const statusClass = t.status === 'completed' ? 'status-completed' : t.status === 'in-progress' ? 'status-in-progress' : 'status-not-started';
+    const statusLabel = t.status === 'completed' ? 'Completed' : t.status === 'in-progress' ? 'In Progress' : 'Not Started';
+    const progress = t.status === 'completed' ? 100 : t.progress || 0;
+
+    return `
+      <div class="task-card" data-id="${t.id}">
+        <div class="task-card-actions">
+          <button class="btn btn-sm btn-ghost btn-danger" onclick="removeTask('${t.id}')" title="Remove task">✕</button>
+        </div>
+        <div class="task-card-top">
+          <input type="text" class="task-name-input" value="${escHtml(t.name)}" placeholder="Task name..." oninput="autoSave()">
+        </div>
+        <div class="task-meta">
+          <div class="status-wrapper">
+            <span class="status-badge ${statusClass}" onclick="cycleStatus('${t.id}', this)">${statusLabel}</span>
+          </div>
+          <div class="task-due">
+            Due: <input type="date" value="${t.due || ''}" oninput="autoSave()">
+          </div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" onclick="setProgress(event, '${t.id}')">
+            <div class="progress-bar-fill" data-status="${t.status}" style="width:${progress}%"></div>
+          </div>
+          <span class="progress-pct">${progress}%</span>
+        </div>
+        <textarea class="task-notes" placeholder="Notes for this task..." oninput="autoSave()">${escHtml(t.notes)}</textarea>
+      </div>
+    `;
+  }).join('');
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function cycleStatus(id, el) {
+  const m = getActive();
+  const task = m.tasks.find(t => t.id === id);
+  if (!task) return;
+  const order = ['not-started', 'in-progress', 'completed'];
+  const idx = order.indexOf(task.status);
+  task.status = order[(idx + 1) % 3];
+  if (task.status === 'completed') task.progress = 100;
+  else if (task.status === 'not-started') task.progress = 0;
+  save();
+  renderTasks();
+  renderStats();
+}
+
+function setProgress(event, id) {
+  const m = getActive();
+  const task = m.tasks.find(t => t.id === id);
+  if (!task || task.status === 'completed') return;
+  const bar = event.currentTarget;
+  const rect = bar.getBoundingClientRect();
+  const pct = Math.round(((event.clientX - rect.left) / rect.width) * 100);
+  const clamped = Math.max(0, Math.min(100, Math.round(pct / 5) * 5));
+  task.progress = clamped;
+  if (clamped > 0 && task.status === 'not-started') task.status = 'in-progress';
+  save();
+  renderTasks();
+  renderStats();
+}
+
+function addTask() {
+  const m = getActive();
+  if (!m) return;
+  collectFormData();
+  m.tasks.push({
+    id: uid(),
+    name: '',
+    status: 'not-started',
+    progress: 0,
+    due: '',
+    notes: ''
+  });
+  save();
+  renderTasks();
+  renderStats();
+  // Focus the new task
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('.task-name-input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }, 50);
+}
+
+function removeTask(id) {
+  const m = getActive();
+  m.tasks = m.tasks.filter(t => t.id !== id);
+  save();
+  renderTasks();
+  renderStats();
+}
+
+// ── Render Blockers ──
+function renderBlockers() {
+  const m = getActive();
+  const list = document.getElementById('blockerList');
+  if (!m) { list.innerHTML = ''; return; }
+
+  list.innerHTML = m.blockers.map((b, i) => `
+    <div class="blocker-item">
+      <span class="blocker-number">#${i + 1}</span>
+      <textarea class="blocker-text" rows="1" oninput="autoResize(this); autoSave()" placeholder="Describe the blocker...">${escHtml(b)}</textarea>
+      <button class="blocker-remove" onclick="removeBlocker(${i})">✕</button>
+    </div>
+  `).join('');
+
+  // Auto-resize all
+  setTimeout(() => {
+    document.querySelectorAll('.blocker-text').forEach(el => autoResize(el));
+  }, 10);
+}
+
+function addBlocker() {
+  const m = getActive();
+  if (!m) return;
+  collectFormData();
+  m.blockers.push('');
+  save();
+  renderBlockers();
+  setTimeout(() => {
+    const texts = document.querySelectorAll('.blocker-text');
+    if (texts.length) texts[texts.length - 1].focus();
+  }, 50);
+}
+
+function removeBlocker(idx) {
+  const m = getActive();
+  m.blockers.splice(idx, 1);
+  save();
+  renderBlockers();
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+// ── Render Action Items ──
+function renderActionItems() {
+  const m = getActive();
+  const tbody = document.getElementById('actionTableBody');
+  if (!m) { tbody.innerHTML = ''; return; }
+
+  tbody.innerHTML = m.actionItems.map(a => `
+    <tr data-id="${a.id}">
+      <td class="col-check"><input type="checkbox" class="action-check" ${a.done ? 'checked' : ''} onchange="autoSave()"></td>
+      <td><input type="text" class="action-input" value="${escHtml(a.text)}" placeholder="Action item..." oninput="autoSave()" style="${a.done ? 'text-decoration:line-through;opacity:0.5' : ''}"></td>
+      <td><input type="text" class="action-owner-input" value="${escHtml(a.owner)}" placeholder="Owner" oninput="autoSave()"></td>
+      <td><input type="date" class="action-date-input" value="${a.due || ''}" oninput="autoSave()"></td>
+      <td><button class="action-remove" onclick="removeActionItem('${a.id}')">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+function addActionItem() {
+  const m = getActive();
+  if (!m) return;
+  collectFormData();
+  m.actionItems.push({ id: uid(), text: '', owner: '', due: '', done: false });
+  save();
+  renderActionItems();
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('.action-input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }, 50);
+}
+
+function removeActionItem(id) {
+  const m = getActive();
+  m.actionItems = m.actionItems.filter(a => a.id !== id);
+  save();
+  renderActionItems();
+}
+
+// ── Render Previous Items ──
+function renderPrevItems() {
+  const m = getActive();
+  const container = document.getElementById('prevItemList');
+  if (!m) { container.innerHTML = ''; return; }
+
+  container.innerHTML = m.prevItems.map(p => {
+    const statusClass = p.status === 'done' ? 'done' : p.status === 'carry' ? 'carry' : 'open';
+    const statusLabel = p.status === 'done' ? 'Done' : p.status === 'carry' ? 'Carried' : 'Open';
+    return `
+      <div class="prev-item" data-id="${p.id}">
+        <input type="text" class="prev-item-text" value="${escHtml(p.text)}" placeholder="Previous action item..." oninput="autoSave()">
+        <span class="prev-status ${statusClass}" onclick="cyclePrevStatus(this)">${statusLabel}</span>
+        <button class="blocker-remove" onclick="removePrevItem('${p.id}')" style="opacity:1;font-size:0.7rem;">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function cyclePrevStatus(el) {
+  const order = ['open', 'done', 'carry'];
+  const current = el.dataset.status || el.classList.contains('done') ? 'done' : el.classList.contains('carry') ? 'carry' : 'open';
+  const idx = order.indexOf(current);
+  const next = order[(idx + 1) % 3];
+  el.className = 'prev-status ' + next;
+  el.dataset.status = next;
+  el.textContent = next === 'done' ? 'Done' : next === 'carry' ? 'Carried' : 'Open';
+  autoSave();
+}
+
+function addPrevItem() {
+  const m = getActive();
+  if (!m) return;
+  collectFormData();
+  m.prevItems.push({ id: uid(), text: '', status: 'open' });
+  save();
+  renderPrevItems();
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('.prev-item-text');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }, 50);
+}
+
+function removePrevItem(id) {
+  const m = getActive();
+  m.prevItems = m.prevItems.filter(p => p.id !== id);
+  save();
+  renderPrevItems();
+}
+
+// ── Rating ──
+function setRating(btn) {
+  const m = getActive();
+  if (!m) return;
+  m.rating = btn.dataset.rating;
+  save();
+  renderRating();
+}
+
+function renderRating() {
+  const m = getActive();
+  document.querySelectorAll('.rating-btn').forEach(b => {
+    b.className = 'rating-btn';
+    if (b.dataset.rating === m.rating) {
+      const cls = m.rating === 'Excellent' ? 'active-excellent'
+        : m.rating === 'On Track' ? 'active-ontrack'
+        : m.rating === 'Needs Improvement' ? 'active-needsimprovement'
+        : 'active-atrisk';
+      b.classList.add(cls);
+    }
+  });
+}
+
+// ── Stats ──
+function renderStats() {
+  const m = getActive();
+  const container = document.getElementById('summaryStats');
+  if (!m) { container.innerHTML = ''; return; }
+
+  const total = m.tasks.length;
+  const completed = m.tasks.filter(t => t.status === 'completed').length;
+  const inProgress = m.tasks.filter(t => t.status === 'in-progress').length;
+  const notStarted = m.tasks.filter(t => t.status === 'not-started').length;
+  const openActions = m.actionItems.filter(a => !a.done).length;
+
+  container.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-number">${total}</div>
+      <div class="stat-label">Total Tasks</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" style="color:var(--green)">${completed}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" style="color:var(--blue)">${inProgress}</div>
+      <div class="stat-label">In Progress</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" style="color:var(--orange)">${openActions}</div>
+      <div class="stat-label">Open Actions</div>
+    </div>
+  `;
+}
+
+// ── Load form data from active meeting ──
+function loadFormData() {
+  const m = getActive();
+  if (!m) return;
+  document.getElementById('employeeName').value = m.employeeName || '';
+  document.getElementById('employeeRole').value = m.employeeRole || '';
+  document.getElementById('managerName').value = m.managerName || '';
+  document.getElementById('meetingDate').value = m.meetingDate || '';
+  document.getElementById('meetingNumber').value = m.meetingNumber || '';
+  document.getElementById('managerFeedback').value = m.feedback || '';
+  document.getElementById('overallSummary').value = m.summary || '';
+}
+
+// ── Render All ──
+function renderAll() {
+  loadFormData();
+  renderMeetingList();
+  renderRating();
+  renderTasks();
+  renderBlockers();
+  renderActionItems();
+  renderPrevItems();
+  renderStats();
+}
+
+// ── Init ──
+load();
+renderAll();
+</script>
+</body>
+</html>
